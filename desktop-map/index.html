@@ -10,7 +10,7 @@
 <style>
 /* Desktop web map: the Board column on the left, the station screen's map beside it in the shape of the window, with zoom.
    Size order everywhere: countdown > destination > line and second train. Nothing smaller than 11 px; small text stays at .75 white or more. */
-:root { --blue: #0049BA; --m: 36px; --col: 420px; --font: 11px; --k: .59; --hair: rgba(255,255,255,.22); }
+:root { --blue: #0049BA; --m: 36px; --col: 304px; --font: 11px; --k: .59; --hair: rgba(255,255,255,.22); }
 html, body { margin: 0; height: 100%; background: var(--blue); color: #fff; font: 14px/20px 'Anta', sans-serif; letter-spacing: -.006em; }
 button, input { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; border-radius: 0; text-align: left; }
 button { cursor: pointer; }
@@ -19,6 +19,8 @@ button { cursor: pointer; }
 /* ?embed (inside a portfolio page): the 1280 x 800 design scaled to fit the frame; the wheel scrolls the host page, dragging moves the map */
 html.embed, html.embed body { overflow: hidden; } html.embed #app { inset: auto; left: 0; top: 0; width: 1280px; height: 800px; overflow: hidden; transform: scale(var(--es, 1)); transform-origin: 0 0; }
 html.embed #map.pan { overflow: hidden; }
+/* a window under 1280 x 676: the whole page drawn smaller to fit, the same way, instead of cut off with a sideways scroll */
+html.shrink, html.shrink body { overflow: hidden; } html.shrink #app { inset: auto; left: 0; top: 0; width: calc(100vw / var(--es)); height: calc(100vh / var(--es)); transform: scale(var(--es)); transform-origin: 0 0; }
 .side, .time, #zoom, .tinfo { zoom: var(--s, 1); } /* above 1440 x 900 the whole page grows in proportion (set by the map's build) */
 #stage { position: relative; min-width: 1280px; min-height: 676px; height: 100%; overflow: hidden; } /* smaller windows scroll; text never shrinks */
 
@@ -30,25 +32,28 @@ html.embed #map.pan { overflow: hidden; }
 .cap, .meta, .time { font-size: 11px; line-height: 16px; }
 .cap { display: block; opacity: .85; }
 .cap button, .u { text-decoration: underline; text-underline-offset: 3px; } .cap button { margin-left: 12px; }
-h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; letter-spacing: -.02em; } /* a long name wraps to a second line in the column's width */
 .time { position: absolute; z-index: 2; top: var(--m); right: var(--m); opacity: .85; pointer-events: none; background: var(--blue); box-shadow: 0 0 10px 10px var(--blue); }
 .time .cap { display: inline; opacity: 1; } .time b { margin-left: 8px; font-weight: 400; }
 .to { position: relative; width: 304px; margin-top: 16px; }
-#q { display: block; box-sizing: border-box; width: 100%; height: 36px; border-bottom: 1px solid rgba(255,255,255,.6); text-overflow: ellipsis; }
-#q::placeholder { color: #fff; opacity: .9; } #q:focus { outline: 0; border-bottom: 2px solid #fff; }
-.key { position: absolute; right: 0; top: 8px; opacity: .8; pointer-events: none; } #q:focus ~ .key { display: none; }
-#list { position: absolute; z-index: 5; left: -14px; right: -14px; top: 40px; max-height: min(560px, calc(100vh - 240px)); margin: 0; padding: 6px 0; overflow: auto; list-style: none;
+/* search bar: a quiet outlined field with a magnifier; / still jumps here */
+#q { display: block; box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px 0 38px; border: 1px solid rgba(255,255,255,.6); border-radius: 6px; text-overflow: ellipsis; transition: border-color .2s ease; }
+#q::placeholder { color: #fff; opacity: .9; } #q:hover { border-color: rgba(255,255,255,.85); } #q:focus { outline: 0; border-color: #fff; box-shadow: inset 0 0 0 1px #fff; }
+.sicon { position: absolute; left: 13px; top: 12px; width: 16px; height: 16px; pointer-events: none; }
+#list { position: absolute; z-index: 5; left: 0; right: 0; top: 46px; max-height: min(560px, calc(100vh - 240px)); margin: 0; padding: 6px 0; overflow: auto; list-style: none;
   background: var(--blue); border: 1px solid rgba(255,255,255,.75); border-radius: 6px; scrollbar-color: rgba(255,255,255,.5) transparent; }
 #list li { padding: 0 14px; line-height: 28px; cursor: pointer; } #list li.on { background: #fff; color: var(--blue); } #list li.none { cursor: default; }
 #hint { min-height: 16px; margin: 6px 0 0; }
 
 /* A departure: in = countdown, dest = where it goes, meta = line and second train */
 .deps { margin-top: 32px; }
-.line { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; width: 100%; padding: 12px 0; border-top: 1px solid var(--hair); white-space: nowrap; }
-.in { grid-row: span 2; font-size: 28px; line-height: 32px; letter-spacing: -.02em; } .in small { margin-left: 5px; font-size: 14px; letter-spacing: 0; }
-.in.word { font-size: 20px; } .in.x { text-decoration: line-through; text-decoration-thickness: 1px; }
-.dest { font-size: 16px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; }
-.meta { opacity: .85; overflow: hidden; text-overflow: ellipsis; } .line .meta { margin-top: 6px; } /* room between the place and its line */ .meta svg, .rb { width: 20px; height: 9.4px; margin-right: 6px; } .meta .then, .meta .late { margin-left: 8px; }
+.deps, #tripv, #alert { width: 304px; } /* the board, the trip and the alert line up with the search bar */
+.line { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; width: 100%; padding: 12px 0; border-top: 1px solid var(--hair); white-space: nowrap; }
+.in { grid-row: span 2; font-size: 24px; line-height: 28px; letter-spacing: -.02em; } .in small { margin-left: 4px; font-size: 12px; letter-spacing: 0; }
+.in.word { font-size: 17px; } .in.x { text-decoration: line-through; text-decoration-thickness: 1px; }
+.dest { font-size: 14px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
+.meta { opacity: .85; overflow: hidden; text-overflow: ellipsis; } .line .meta { margin-top: 6px; white-space: normal; }
+.deps .meta { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 2px; } .deps .meta > * { min-width: 0; margin-left: 0 !important; } /* a long line name and its next train wrap inside the board's width */ /* room between the place and its line */ .meta svg, .rb { width: 20px; height: 9.4px; margin-right: 6px; } .meta .then, .meta .late { margin-left: 8px; }
 .line:hover .dest, .line:focus-visible .dest { text-decoration: underline; text-underline-offset: 4px; }
 
 /* Your trip, in the board's place: countdown to your train, then every stop down a line in the line's colour */
@@ -58,7 +63,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
 .where { margin: 10px 0 0; } .conn { margin: 6px 0 0; } .conn:empty, .where:empty { display: none; }
 .conn.risk { padding-left: 10px; border-left: 2px solid #fff; }
 #stops { list-style: none; margin: 14px 0 0; padding: 0; overflow: auto; min-height: 80px; scrollbar-color: rgba(255,255,255,.5) transparent; }
-#stops li { display: grid; grid-template-columns: 104px 12px minmax(0, 1fr); column-gap: 12px; align-items: center; min-height: 24px; }
+#stops li { display: grid; grid-template-columns: 64px 12px minmax(0, 1fr); column-gap: 10px; align-items: center; min-height: 24px; }
 /* times lead, all one size; station names a step smaller and quieter (your start and destination at full white) */
 #stops time { text-align: right; font-size: 14px; } #stops .nm { font-size: 13px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #stops .end .nm { opacity: 1; } #stops .end { min-height: 30px; }
@@ -69,7 +74,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
 .end .rail::after { left: 1px; width: 10px; height: 10px; margin-top: -5px; box-sizing: border-box; border: 2px solid #fff; background: var(--blue); }
 .first .rail::after { background: #fff; }
 #stops .xfer { min-height: 34px; } #stops .xfer .rail::before { background: none; border-left: 2px dotted rgba(255,255,255,.6); width: 0; } #stops .xfer .rail::after { display: none; }
-#stops .xfer .nm { opacity: 1; font-size: 11px; }
+#stops .xfer .nm { opacity: 1; font-size: 11px; white-space: normal; line-height: 15px; padding: 4px 0; }
 
 /* Alert: the service notice for this station's lines, at the foot of the column */
 #alert { margin-top: auto; padding-top: 20px; } #alert[hidden] { display: none; }
@@ -86,20 +91,20 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
 #zoom button { min-width: 36px; height: 36px; padding: 0 10px; border: 1px solid rgba(255,255,255,.6); border-radius: 6px; background: var(--blue); text-align: center; }
 #zoom button:hover { background: #fff; color: var(--blue); } #zoom button:disabled { opacity: .4; cursor: default; background: var(--blue); color: #fff; }
 #net { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-#net text { font-family: 'Anta', sans-serif; fill: #fff; paint-order: stroke; stroke: var(--blue); stroke-width: 3px; stroke-linejoin: round; }
+#net text { font-family: 'Anta', sans-serif; fill: #fff; paint-order: stroke; stroke: var(--blue); stroke-width: calc(var(--font) * .27); stroke-linejoin: round; } /* the halo keeps its proportion to the names */
 #net .bg { transition: opacity .35s ease; } #net.focus .bg { opacity: .5; }
 .sd { fill: none; stroke: #fff; stroke-width: calc(.6px * var(--k)); stroke-opacity: .17; }
 .lane { fill: none; stroke-width: calc(1.8px * var(--k)); stroke-opacity: .6; stroke-linecap: round; } .lane.rel { stroke-opacity: 1; }
 .nd { fill: #fff; fill-opacity: .85; } .hit { fill: transparent; cursor: pointer; }
-.lb { font-size: var(--font); fill-opacity: .75; cursor: pointer; transition: fill-opacity .25s ease; }
+.lb { font-size: var(--font); fill-opacity: .9; cursor: pointer; transition: fill-opacity .25s ease; }
 .lb.rel { fill-opacity: .85; } .lb.me { font-size: calc(var(--font) * 14 / 11); fill-opacity: 1; }
 .lb:hover, .lb.pv { text-decoration: underline; }
-#net.focus .lb:not(.on):not(.me):not(.hl):not(.pv) { fill-opacity: .35; }
+#net.focus .lb:not(.on):not(.me):not(.hl):not(.pv) { fill-opacity: .5; }
 .lb.on, .lb.pv, .lb.hl { fill-opacity: 1; }
 .ntag { font-size: 11px; } .rn .ntag, /* the stop list says where you change and arrive; on the map the diamond and ring are enough */ .yah .ntag, .nos, .appr { display: none; } /* the ring and the larger name already say where you start */
 .yah .ring { fill: none; stroke: #fff; stroke-width: 1.2; } .yah .pulse { display: none; }
 .tr { fill: #fff; fill-opacity: 1; cursor: pointer; } .tr .sm, .tr .tl { display: none; } .tr .big { transform: scale(.85); } /* rounded bars, a little larger and more solid than the station screen's */ .thit { fill: transparent; transform: scale(.6); }
-.tr:hover .tl, .tr.hl .tl, .tr.sel .tl { display: inline; } .tr .tl { font-size: var(--font); pointer-events: none; }
+.tr:hover .tl, .tr.hl .tl, .tr.sel .tl { display: inline; } .tr .tl { font-size: var(--tfont); stroke-width: 3px; pointer-events: none; } /* train numbers: 12.5 px at fit, a little larger as you zoom in */
 .tr.sched { fill-opacity: .9; } #net.focus .tr:not(.hl) { fill-opacity: .4; }
 .rt { transition: opacity .7s ease; } .rt.out { opacity: 0; }
 .ru, .rc { fill: none; stroke-linecap: round; stroke-linejoin: miter; } /* angled corners, like the lines */ .ru { stroke-width: calc(5.5px * var(--k)); } .rc { stroke-width: calc(1.8px * var(--k)); }
@@ -126,7 +131,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
     <section class="from"><span class="cap">From<button id="change">Change station</button></span><h1 id="name"></h1></section>
     <section class="to">
       <input id="q" role="combobox" aria-label="Where to?" aria-expanded="false" aria-controls="list" aria-autocomplete="list" placeholder="Where to?" autocomplete="off" spellcheck="false">
-      <span class="key" aria-hidden="true">/</span><ul id="list" role="listbox" aria-label="Stations" hidden></ul><p id="hint" class="cap" aria-live="polite"></p></section>
+      <svg class="sicon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.75" cy="6.75" r="5" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M10.5 10.5L15 15" stroke="#fff" stroke-width="1.5"/></svg><ul id="list" role="listbox" aria-label="Stations" hidden></ul><p id="hint" class="cap" aria-live="polite"></p></section>
     <section class="deps" aria-label="Next departures"></section>
     <section id="tripv" aria-label="Your trip" hidden>
       <button class="cap u back" id="back">← Departures</button>
@@ -167,7 +172,11 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
   // ---------------- Data: the official timetable, live feeds on top when a proxy is given (?rt=), or the Demo source (?demo=) ----------------
   const Q = new URLSearchParams(location.search);
   const EMBED = Q.has('embed'); let ES = 1; // ES: how much the embedded design is scaled to fit its frame
-  if (EMBED) { const fitE = () => { ES = Math.min(innerWidth / 1280, innerHeight / 800) || 1; document.documentElement.style.setProperty('--es', ES); }; document.documentElement.classList.add('embed'); fitE(); addEventListener('resize', fitE); }
+  const fitE = () => { // embedded: the 1280 x 800 design fits its frame; a window under 1280 x 676 shows the page smaller (ES < 1)
+    ES = (EMBED ? Math.min(innerWidth / 1280, innerHeight / 800) : Math.min(1, innerWidth / 1280, innerHeight / 676)) || 1;
+    const r = document.documentElement; r.style.setProperty('--es', ES); r.classList.toggle('shrink', !EMBED && ES < 1);
+  };
+  if (EMBED) document.documentElement.classList.add('embed'); fitE(); addEventListener('resize', fitE);
   let station = findStation(Q.get('from')) ?? UNION, dest = findStation(Q.get('to')); if (dest === station) dest = null;
   const rt = Q.has('demo') ? RT.createDemo({ scenario: Q.get('demo'), station }) : RT.createLive({ proxy: Q.get('rt') });
 
@@ -197,23 +206,25 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
 
   // ---------------- Map: laid out in the shape of the space beside the column; opens on all of it, zoom in for room ----------------
   const ZSTEP = 1.45;
-  let zoom = ZSTEP, keep = null; // opens one step in from Fit, for room between stations (about 63 px at 1440 x 900); Fit or 0 shows the whole network
-  const ZMAX = 2.2, ASPECT = 844 / 828; // ASPECT: the open area beside the column at 1440 x 900
+  let zoom = 1, keep = null; // opens on the whole network, like the station screen; + (or Ctrl+scroll) for more room
+  const ZMAX = 2.2; // the map takes the shape of the open area beside the column, so it fills the window at every size
   function buildMap() {
     // One design (1440 x 900), the same at every window size: the map is always laid out in the same shape with the same spacing
     // and scaled as a whole. Larger windows scale the column, names and lines with it (s); smaller ones keep names at 11 px.
-    const vw = map.clientWidth, vh = map.clientHeight, s = Math.max(1, Math.min(vw / 1440, vh / 900)), colR = 492 * s, m = 36 * s;
-    const x0 = colR + 24 * s, aw = vw - 80 * s - x0, ah = vh - 2 * m;
-    const fitH = Math.min(ah, aw / ASPECT), h = fitH * zoom, w = h * ASPECT; // fit: as large as the open area allows, in the one shape
-    const x = x0 + Math.max(0, (aw - w) / 2), y = m + Math.max(0, (ah - h) / 2), font = Math.max(11, +(11 * fitH / 828).toFixed(2)); // 828: the map's height at 1440 x 900
+    const vw = map.clientWidth, vh = map.clientHeight, s = Math.max(1, Math.min(vw / 1440, vh / 900)), colR = 388 * s, m = 36 * s;
+    const x0 = colR + 24 * s, aw = vw - m - x0, ah = vh - 2 * m; // right edge on the same 36 px margin as the clock and the zoom buttons
+    const aspect = Math.min(1.6, Math.max(.7, aw / ah)); // the open area's own shape (kept between tall and wide limits so no corner gets crushed)
+    const fitH = Math.min(ah, aw / aspect), h = fitH * zoom, w = h * aspect; // fit: fills the open area
+    const x = x0 + Math.max(0, (aw - w) / 2), y = m + Math.max(0, (ah - h) / 2), font = Math.max(5.5, +(7.5 * fitH / 828 * zoom ** .5).toFixed(2)); // station names 7.5 px at 1440 x 900, a little larger as you zoom in (about 9 px one step in, 11 px at the closest), in proportion to the map elsewhere (828: the map's height at 1440 x 900)
     const root = document.documentElement.style; root.setProperty('--s', s); root.setProperty('--font', font / s + 'px'); SC = s;
+    root.setProperty('--tfont', 12.5 * fitH / 828 * zoom ** .25 / s + 'px'); // grows only slightly with zoom: about 13.7 px one step in, 15.3 px at the closest
     const W = Math.max(vw, Math.round(x + w + 60 * s)), H = Math.max(vh, Math.round(y + h + m));
     const content = $('#content'); content.style.width = W + 'px'; content.style.height = H + 'px';
     const r = map.getBoundingClientRect(), pad = 10, rect = b => [(b.left - r.left) / ES - pad, (b.top - r.top) / ES - pad, (b.right - r.left) / ES + pad, (b.bottom - r.top) / ES + pad]; // window px back to page px when embedded
     const avoid = [[0, 0, colR, H], ...(zoom === 1 ? [rect($('#zoom').getBoundingClientRect())] : [])].map(a => a.map(v => v / s)); // names keep off the column and, at fit, the zoom buttons
     content.replaceChildren(); pool.clear(); content.append(info);
     // drawn at the design size and shown s times larger, so names, gaps, lines and trains keep the exact same proportions
-    net = Net.create(content, { S, dn, W: W / s, H: H / s, box: { x: x / s, y: y / s, h: h / s, aspect: ASPECT, min: 64 }, font: font / s, avoid });
+    net = Net.create(content, { S, dn, W: W / s, H: H / s, box: { x: x / s, y: y / s, h: h / s, aspect, min: 64 }, font: font / s, avoid });
     net.svg.setAttribute('role', 'img'); root.setProperty('--k', net.scale / zoom); // lines keep the fit map's weight when you zoom in, and scale with the window like everything else
     net.setStation(station); net.svg.classList.add('hub'); // every train keeps a place for its number; CSS shows it on hover
     const pan = W > vw + 1 || H > vh + 1; map.classList.toggle('pan', pan); map.tabIndex = pan ? 0 : -1;
@@ -229,7 +240,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
   }
   function setZoom(z, at) { // z: 1 in, -1 out, 0 fit. at: the point (in the window) to keep still, else the middle of the open map
     const n = z === 0 ? 1 : Math.max(1, Math.min(ZMAX, zoom * (z > 0 ? ZSTEP : 1 / ZSTEP))); if (n === zoom) return;
-    const c = $('#content'), px = at ? at.x : (map.clientWidth + 492 * SC) / 2, py = at ? at.y : map.clientHeight / 2;
+    const c = $('#content'), px = at ? at.x : (map.clientWidth + 388 * SC) / 2, py = at ? at.y : map.clientHeight / 2;
     keep = { x: (map.scrollLeft + px) / c.offsetWidth, y: (map.scrollTop + py) / c.offsetHeight }; zoom = n; buildMap();
     if (at) { map.scrollLeft += map.clientWidth / 2 - px; map.scrollTop += map.clientHeight / 2 - py; }
   }
@@ -274,8 +285,11 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
   // ---------------- Board: each line this station serves, its next train and the one after ----------------
   let shown = '', active = null;
   function departures(now, up) {
-    const html = S.routes.filter(L => L.stops.includes(station)).map(L => {
+    const rows = S.routes.filter(L => L.stops.includes(station)).map(L => {
       const [a, b] = up.filter(x => lineOf(x.c.trip) === L);
+      return { L, a, b, t: a ? a.p.dep : Infinity };
+    }).sort((x, y) => x.t - y.t); // soonest first; ties and empty lines keep the line order
+    const html = rows.map(({ L, a, b }) => {
       if (!a) { const nx = S.calls(station, now, now + 30 * 3600e3).find(c => !c.terminates && lineOf(c.trip) === L);
         return `<button class="line" data-line="${L.id}"><span class="in word">—</span><span class="dest">No trains in the next 3 hours</span><span class="meta"><span class="ln">${ribbon(L)}${L.name}</span>${nx ? `<span class="then">next ${clock(nx.dep)}</span>` : ''}</span></button>`; }
       const late = lateMin(a.p);
@@ -283,9 +297,9 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
         `<span class="meta"><span class="ln">${ribbon(L)}${L.name}</span>${late >= 1 ? `<span class="late">${late} min late</span>` : ''}${b ? `<span class="then">then ${when(b, now)}</span>` : ''}</span></button>`;
     }).join('');
     if (html === shown) return;
-    const k = [...deps.querySelectorAll('.line')].indexOf(document.activeElement);
+    const k = document.activeElement?.closest?.('.deps .line')?.dataset.line; // rows can change order: keep focus on the same line
     deps.innerHTML = html; shown = html;
-    if (k >= 0) deps.querySelectorAll('.line')[k]?.focus();
+    if (k) deps.querySelector(`.line[data-line="${k}"]`)?.focus();
   }
   function point(id) { // a line pointed at on the board: highlighted on the map with its trains' numbers
     if (trip || !net) return; net.line(id); active = id; trains();
@@ -357,7 +371,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; lett
     trip.P.forEach((x, i) => {
       const { l } = x, L = lineOf(l.trip), d = (x.pd.delay || 0) * 1000;
       if (i) { const c = trip.conns[i - 1], li = make('li', 'xfer'), nm = make('span', 'nm');
-        nm.append(`Change to `, ribbonEl(L), `${L.name} · ${Math.max(0, Math.floor(c.slack))} min`); li.append(make('time'), make('span', 'rail'), nm); items.push(li); }
+        nm.append(`Change to `, ribbonEl(L), `${L.name}\u00a0·\u00a0${Math.max(0, Math.floor(c.slack))}\u00a0min`); li.append(make('time'), make('span', 'rail'), nm); items.push(li); }
       for (let k = l.from; k <= l.to; k++) {
         const first = k === l.from, lastStop = k === l.to, end = (first && i === 0) || (lastStop && i === trip.P.length - 1);
         const t = first ? x.pd.dep : lastStop ? x.pa.arr : l.origin + l.trip.arr[k] * MIN + d;
