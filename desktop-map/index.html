@@ -159,7 +159,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
 
   // ---------------- Names, times, stations: set the way the station screen sets them ----------------
   const compact = s => s.replace(/ \((AV|VC) Line\)/, '').replace(/ - /g, '-').replace(/ \/ /g, '/'), dn = i => compact(S.stopName(i));
-  const clock = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: S.TZ, hour: 'numeric', minute: '2-digit' });
+  const clock = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: S.TZ, hour: 'numeric', minute: '2-digit' }).replace(/\s(?=[AP]M)/, '\u00a0'); // keep "11:23 AM" on one line
   const ago = s => s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
   const lineOf = trip => S.routes.find(r => r.i === trip.route), UNION = S.stopIx.get('L.A. Union Station');
   const RIBBON = 'M57.4978 0V14.904H41.0413C37.5206 14.904 34.1644 16.2414 31.8373 18.5712L31.6839 18.7202L23.0756 26.8821H0L19.2482 8.63451C24.7781 3.14552 32.713 0 41.0413 0H57.4978Z';
@@ -203,7 +203,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
   const lateMin = p => p.source === 'live' && !p.canceled ? Math.round(p.delay / 60) : 0;
   const tone = p => p.canceled ? 'bad' : p.source !== 'live' ? 'na' : lateMin(p) >= 6 ? 'bad' : lateMin(p) >= 1 ? 'warn' : 'ok'; // the status colour (see .pill)
   // "12 min" and "4:39 PM": big number, small unit; a word (Due, Boarding) a size down
-  const part = (t, x) => { const m = t.match(/^(\d+(?::\d\d)?) (min|AM|PM)$/); return m ? `<time class="in${x ? ' x' : ''}">${m[1]}<small>${m[2]}</small></time>` : `<span class="in word${x ? ' x' : ''}">${t}</span>`; };
+  const part = (t, x) => { const m = t.match(/^(\d+(?::\d\d)?)\s(min|AM|PM)$/); return m ? `<time class="in${x ? ' x' : ''}">${m[1]}<small>${m[2]}</small></time>` : `<span class="in word${x ? ' x' : ''}">${t}</span>`; };
 
   const stage = $('#stage'), map = $('#map'), deps = $('.deps'), q = $('#q'), list = $('#list'), side = $('.side');
   let net = null, ready = false, SC = 1; // SC: how much larger than the 1440 x 900 design the page is drawn
