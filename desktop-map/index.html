@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metrolink Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anta&display=swap" rel="stylesheet">
+<style>
+/* Desktop web map: the Board column on the left, the station screen's map beside it in the shape of the window, with zoom.
+   Size order everywhere: countdown > destination > line and second train. Nothing smaller than 11 px; small text stays at .75 white or more. */
+:root { --blue: #0049BA; --m: 36px; --col: 420px; --font: 11px; --k: .59; --hair: rgba(255,255,255,.22); }
+html, body { margin: 0; height: 100%; background: var(--blue); color: #fff; font: 14px/20px 'Anta', sans-serif; letter-spacing: -.006em; }
+button, input { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; border-radius: 0; text-align: left; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+#app { position: fixed; inset: 0; overflow: auto; background: var(--blue); }
+/* ?embed (inside a portfolio page): the 1280 x 800 design scaled to fit the frame; the wheel scrolls the host page, dragging moves the map */
+html.embed, html.embed body { overflow: hidden; } html.embed #app { inset: auto; left: 0; top: 0; width: 1280px; height: 800px; overflow: hidden; transform: scale(var(--es, 1)); transform-origin: 0 0; }
+html.embed #map.pan { overflow: hidden; }
+.side, .time, #zoom, .tinfo { zoom: var(--s, 1); } /* above 1440 x 900 the whole page grows in proportion (set by the map's build) */
+#stage { position: relative; min-width: 1280px; min-height: 676px; height: 100%; overflow: hidden; } /* smaller windows scroll; text never shrinks */
+
+/* ---------- Column: where you are, where to, then the board (or your trip) and any alert ---------- */
+.side { position: absolute; z-index: 2; inset: 0 auto 0 0; width: var(--col); padding: var(--m) 48px var(--m) var(--m); display: flex; flex-direction: column;
+  background: linear-gradient(90deg, var(--blue) calc(100% - 48px), transparent); transition: opacity .9s cubic-bezier(.4,0,.2,1); } /* the map runs under the column and fades out beneath its edge */
+.side.off { opacity: 0; pointer-events: none; }
+.from { align-self: flex-start; }
+.cap, .meta, .time { font-size: 11px; line-height: 16px; }
+.cap { display: block; opacity: .85; }
+.cap button, .u { text-decoration: underline; text-underline-offset: 3px; } .cap button { margin-left: 12px; }
+h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 36px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.time { position: absolute; z-index: 2; top: var(--m); right: var(--m); opacity: .85; pointer-events: none; background: var(--blue); box-shadow: 0 0 10px 10px var(--blue); }
+.time .cap { display: inline; opacity: 1; } .time b { margin-left: 8px; font-weight: 400; }
+.to { position: relative; width: 304px; margin-top: 16px; }
+#q { display: block; box-sizing: border-box; width: 100%; height: 36px; border-bottom: 1px solid rgba(255,255,255,.6); text-overflow: ellipsis; }
+#q::placeholder { color: #fff; opacity: .9; } #q:focus { outline: 0; border-bottom: 2px solid #fff; }
+.key { position: absolute; right: 0; top: 8px; opacity: .8; pointer-events: none; } #q:focus ~ .key { display: none; }
+#list { position: absolute; z-index: 5; left: -14px; right: -14px; top: 40px; max-height: min(560px, calc(100vh - 240px)); margin: 0; padding: 6px 0; overflow: auto; list-style: none;
+  background: var(--blue); border: 1px solid rgba(255,255,255,.75); border-radius: 6px; scrollbar-color: rgba(255,255,255,.5) transparent; }
+#list li { padding: 0 14px; line-height: 28px; cursor: pointer; } #list li.on { background: #fff; color: var(--blue); } #list li.none { cursor: default; }
+#hint { min-height: 16px; margin: 6px 0 0; }
+
+/* A departure: in = countdown, dest = where it goes, meta = line and second train */
+.deps { margin-top: 32px; }
+.line { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; width: 100%; padding: 12px 0; border-top: 1px solid var(--hair); white-space: nowrap; }
+.in { grid-row: span 2; font-size: 28px; line-height: 32px; letter-spacing: -.02em; } .in small { margin-left: 5px; font-size: 14px; letter-spacing: 0; }
+.in.word { font-size: 20px; } .in.x { text-decoration: line-through; text-decoration-thickness: 1px; }
+.dest { font-size: 16px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; }
+.meta { opacity: .85; overflow: hidden; text-overflow: ellipsis; } .line .meta { margin-top: 6px; } /* room between the place and its line */ .meta svg, .rb { width: 20px; height: 9.4px; margin-right: 6px; } .meta .then, .meta .late { margin-left: 8px; }
+.line:hover .dest, .line:focus-visible .dest { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Your trip, in the board's place: countdown to your train, then every stop down a line in the line's colour */
+#tripv { margin-top: 20px; display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; } #tripv[hidden] { display: none; }
+#tripv .back { align-self: flex-start; margin: 0 0 12px; }
+.sum { border-bottom: 1px solid var(--hair); cursor: default; } .sum .dest { white-space: normal; }
+.where { margin: 10px 0 0; } .conn { margin: 6px 0 0; } .conn:empty, .where:empty { display: none; }
+.conn.risk { padding-left: 10px; border-left: 2px solid #fff; }
+#stops { list-style: none; margin: 14px 0 0; padding: 0; overflow: auto; min-height: 80px; scrollbar-color: rgba(255,255,255,.5) transparent; }
+#stops li { display: grid; grid-template-columns: 104px 12px minmax(0, 1fr); column-gap: 12px; align-items: center; min-height: 24px; }
+/* times lead, all one size; station names a step smaller and quieter (your start and destination at full white) */
+#stops time { text-align: right; font-size: 14px; } #stops .nm { font-size: 13px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stops .end .nm { opacity: 1; } #stops .end { min-height: 30px; }
+.rail { position: relative; align-self: stretch; }
+.rail::before { content: ''; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: rgba(255,255,255,.6); } /* white hairline; the line's colour lives in its ribbon */
+.first .rail::before { top: 50%; } .last .rail::before { bottom: 50%; }
+.rail::after { content: ''; position: absolute; top: 50%; left: 3px; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #fff; }
+.end .rail::after { left: 1px; width: 10px; height: 10px; margin-top: -5px; box-sizing: border-box; border: 2px solid #fff; background: var(--blue); }
+.first .rail::after { background: #fff; }
+#stops .xfer { min-height: 34px; } #stops .xfer .rail::before { background: none; border-left: 2px dotted rgba(255,255,255,.6); width: 0; } #stops .xfer .rail::after { display: none; }
+#stops .xfer .nm { opacity: 1; font-size: 11px; }
+
+/* Alert: the service notice for this station's lines, at the foot of the column */
+#alert { margin-top: auto; padding-top: 20px; } #alert[hidden] { display: none; }
+#alert p { margin: 4px 0 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+
+/* Short windows: tighter rows */
+@media (max-height: 850px) { .deps { margin-top: 24px; } #tripv { margin-top: 12px; } .line { padding: 9px 0; } #alert p { -webkit-line-clamp: 3; } }
+
+/* ---------- Map: the station screen's drawing; every weight is its own, times the one scale factor --k ---------- */
+#map { position: absolute; inset: 0; overflow: hidden; scrollbar-width: none; } #map::-webkit-scrollbar { display: none; }
+#map.pan { overflow: auto; cursor: grab; } #map.pan.drag { cursor: grabbing; } #map:focus-visible { outline-offset: -2px; }
+#content { position: relative; }
+#zoom { position: absolute; z-index: 3; right: var(--m); bottom: var(--m); display: flex; gap: 6px; transition: opacity .6s ease; } #zoom.off { opacity: 0; pointer-events: none; }
+#zoom button { min-width: 36px; height: 36px; padding: 0 10px; border: 1px solid rgba(255,255,255,.6); border-radius: 6px; background: var(--blue); text-align: center; }
+#zoom button:hover { background: #fff; color: var(--blue); } #zoom button:disabled { opacity: .4; cursor: default; background: var(--blue); color: #fff; }
+#net { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#net text { font-family: 'Anta', sans-serif; fill: #fff; paint-order: stroke; stroke: var(--blue); stroke-width: 3px; stroke-linejoin: round; }
+#net .bg { transition: opacity .35s ease; } #net.focus .bg { opacity: .5; }
+.sd { fill: none; stroke: #fff; stroke-width: calc(.6px * var(--k)); stroke-opacity: .17; }
+.lane { fill: none; stroke-width: calc(1.8px * var(--k)); stroke-opacity: .6; stroke-linecap: round; } .lane.rel { stroke-opacity: 1; }
+.nd { fill: #fff; fill-opacity: .85; } .hit { fill: transparent; cursor: pointer; }
+.lb { font-size: var(--font); fill-opacity: .75; cursor: pointer; transition: fill-opacity .25s ease; }
+.lb.rel { fill-opacity: .85; } .lb.me { font-size: calc(var(--font) * 14 / 11); fill-opacity: 1; }
+.lb:hover, .lb.pv { text-decoration: underline; }
+#net.focus .lb:not(.on):not(.me):not(.hl):not(.pv) { fill-opacity: .35; }
+.lb.on, .lb.pv, .lb.hl { fill-opacity: 1; }
+.ntag { font-size: 11px; } .rn .ntag, /* the stop list says where you change and arrive; on the map the diamond and ring are enough */ .yah .ntag, .nos, .appr { display: none; } /* the ring and the larger name already say where you start */
+.yah .ring { fill: none; stroke: #fff; stroke-width: 1.2; } .yah .pulse { display: none; }
+.tr { fill: #fff; fill-opacity: 1; cursor: pointer; } .tr .sm, .tr .tl { display: none; } .tr .big { transform: scale(.85); } /* rounded bars, a little larger and more solid than the station screen's */ .thit { fill: transparent; transform: scale(.6); }
+.tr:hover .tl, .tr.hl .tl, .tr.sel .tl { display: inline; } .tr .tl { font-size: var(--font); pointer-events: none; }
+.tr.sched { fill-opacity: .9; } #net.focus .tr:not(.hl) { fill-opacity: .4; }
+.rt { transition: opacity .7s ease; } .rt.out { opacity: 0; }
+.ru, .rc { fill: none; stroke-linecap: round; stroke-linejoin: miter; } /* angled corners, like the lines */ .ru { stroke-width: calc(5.5px * var(--k)); } .rc { stroke-width: calc(1.8px * var(--k)); }
+.rn { animation: pop .5s ease both; } @keyframes pop { from { opacity: 0; } }
+.rn circle, .sig { fill: #fff; } .rn.via circle { r: 2px; } .rn.dest circle { fill: var(--blue); stroke: #fff; stroke-width: 1.6; } .rn.xfer rect { fill: #fff; stroke-width: 1.6; }
+.ufocus { fill: none; stroke: #fff; stroke-width: 1.4; pointer-events: none; } /* the opening's ring on Union Station */
+
+/* A train you click: what it is doing, beside it on the map */
+.tinfo { position: absolute; z-index: 3; min-width: 240px; box-sizing: border-box; padding: 12px 14px 10px; background: var(--blue); border: 1px solid rgba(255,255,255,.75); border-radius: 6px; font-size: 13px; line-height: 1.35; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .25s ease; cursor: default; }
+.tinfo.show { opacity: 1; pointer-events: auto; }
+.tinfo .th { display: flex; align-items: center; gap: 8px; font-size: 16px; } .tinfo .th svg { width: 26px; height: 12px; } .tinfo .th b { font-weight: 400; } .tinfo .th em { font-style: normal; font-size: 13px; opacity: .75; }
+.tinfo .tto { margin: 2px 0 6px; opacity: .85; }
+.tinfo .irow { display: flex; justify-content: space-between; gap: 18px; margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.18); }
+.tinfo .irow span { font-size: 11px; opacity: .8; } .tinfo .irow b { font-weight: 400; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<div id="app"><div id="stage">
+  <main id="map" aria-label="Map"><div id="content"></div></main>
+  <div id="zoom" class="off" role="group" aria-label="Zoom"><button data-z="-1" aria-label="Zoom out">−</button><button data-z="0">Fit</button><button data-z="1" aria-label="Zoom in">+</button></div>
+  <div class="side off">
+    <section class="from"><span class="cap">From<button id="change">Change station</button></span><h1 id="name"></h1></section>
+    <section class="to">
+      <input id="q" role="combobox" aria-label="Where to?" aria-expanded="false" aria-controls="list" aria-autocomplete="list" placeholder="Where to?" autocomplete="off" spellcheck="false">
+      <span class="key" aria-hidden="true">/</span><ul id="list" role="listbox" aria-label="Stations" hidden></ul><p id="hint" class="cap" aria-live="polite"></p></section>
+    <section class="deps" aria-label="Next departures"></section>
+    <section id="tripv" aria-label="Your trip" hidden>
+      <button class="cap u back" id="back">← Departures</button>
+      <div class="line sum" aria-live="polite"><span class="in" id="tIn"></span><span class="dest" id="tDest"></span><span class="meta" id="tMeta"></span></div>
+      <p class="cap where" id="tWhere"></p><p class="conn" id="tConn"></p>
+      <ol id="stops" aria-label="Stops"></ol>
+    </section>
+    <section id="alert" aria-live="polite" hidden><span class="cap" id="aLbl">Alert</span><p id="aMsg"></p></section>
+  </div>
+  <div class="time"><span class="cap" id="date"></span><b id="clock"></b></div>
+</div></div>
+
+<script src="../station-screen/data/gtfs.js"></script>
+<script src="../station-screen/js/schedule.js"></script>
+<script src="../station-screen/js/realtime.js"></script>
+<script src="js/network.js?v=10"></script> <!-- bump v when network.js changes, so browsers never use an old copy -->
+<script>
+(function () {
+  const S = Sched, MIN = 60000, $ = s => document.querySelector(s);
+  const make = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------------- Names, times, stations: set the way the station screen sets them ----------------
+  const compact = s => s.replace(/ \((AV|VC) Line\)/, '').replace(/ - /g, '-').replace(/ \/ /g, '/'), dn = i => compact(S.stopName(i));
+  const clock = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: S.TZ, hour: 'numeric', minute: '2-digit' });
+  const ago = s => s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
+  const lineOf = trip => S.routes.find(r => r.i === trip.route), UNION = S.stopIx.get('L.A. Union Station');
+  const RIBBON = 'M57.4978 0V14.904H41.0413C37.5206 14.904 34.1644 16.2414 31.8373 18.5712L31.6839 18.7202L23.0756 26.8821H0L19.2482 8.63451C24.7781 3.14552 32.713 0 41.0413 0H57.4978Z';
+  const ribbon = L => `<svg viewBox="0 0 57.5 26.9" aria-hidden="true"><path d="${RIBBON}" fill="${L.color}"/></svg>`;
+  const ribbonEl = L => { const s = make('span'); s.innerHTML = ribbon(L); const v = s.firstChild; v.classList.add('rb'); return v; };
+  const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const find = q => S.G.stops.map((_, i) => i).filter(i => norm(dn(i)).includes(norm(q))).sort((a, b) => dn(a).localeCompare(dn(b)));
+  // Links name stations as the page shows them (?from=Tustin&to=Burbank Airport-South); official names; the station screen's old names still work.
+  const ALIAS = { losangelesunionstation: 'L.A. Union Station', anaheim: 'Anaheim - ARTIC', eastventura: 'Ventura - East', eastontario: 'Ontario - East', ontario: 'Ontario - East', pedley: 'Jurupa Valley / Pedley' };
+  const findStation = q => { if (!q) return null; const n = norm(ALIAS[norm(q)] || q); const i = S.G.stops.findIndex((s, k) => norm(s[0]) === n || norm(dn(k)) === n); return i >= 0 ? i : null; };
+  console.assert(find('san bern').length === 3 && find('la union')[0] === UNION && findStation('tustin') === S.stopIx.get('Tustin') && findStation('Anaheim') === S.stopIx.get('Anaheim - ARTIC') && findStation('nowhere') === null && findStation('Burbank Airport-South') === S.stopIx.get('Burbank Airport - South (VC Line)'), 'station lookup');
+
+  // ---------------- Data: the official timetable, live feeds on top when a proxy is given (?rt=), or the Demo source (?demo=) ----------------
+  const Q = new URLSearchParams(location.search);
+  const EMBED = Q.has('embed'); let ES = 1; // ES: how much the embedded design is scaled to fit its frame
+  if (EMBED) { const fitE = () => { ES = Math.min(innerWidth / 1280, innerHeight / 800) || 1; document.documentElement.style.setProperty('--es', ES); }; document.documentElement.classList.add('embed'); fitE(); addEventListener('resize', fitE); }
+  let station = findStation(Q.get('from')) ?? UNION, dest = findStation(Q.get('to')); if (dest === station) dest = null;
+  const rt = Q.has('demo') ? RT.createDemo({ scenario: Q.get('demo'), station }) : RT.createLive({ proxy: Q.get('rt') });
+
+  function upcoming(now) { // trains still to leave this station, live where the feed knows them (the station screen's rules)
+    return S.calls(station, now - 10 * MIN, now + 180 * MIN).filter(c => !c.terminates).map(c => {
+      const p = RT.predict(rt, c); return { c, p, pos: RT.position(rt, c, p) };
+    }).filter(({ c, p, pos }) => {
+      if (p.canceled) return c.dep > now - 5 * MIN;
+      if (p.source === 'live') return p.dep > now - 30e3 && !(pos.pos != null && pos.pos > c.k + .05 && pos.kind !== 'scheduled');
+      return c.dep > now - 5 * MIN; // timetable only: we cannot confirm it left, so it stays "Due" for 5 min
+    }).sort((a, b) => a.p.dep - b.p.dep);
+  }
+  function when({ c, p, pos }, now) {
+    if (p.canceled) return 'Canceled';
+    if (p.skipped) return 'Not stopping';
+    const atStation = pos.pos != null && Math.abs(pos.pos - c.k) < .02 && ['reported', 'aging'].includes(pos.kind);
+    if (p.source === 'live') { if (atStation || (now >= p.arr && now <= p.dep)) return 'Boarding'; if (p.arr - now < 60e3) return 'Arriving'; }
+    else if (c.dep - now < 60e3) return 'Due';
+    const m = Math.ceil((p.dep - now) / MIN); return m < 60 ? `${m} min` : clock(p.dep);
+  }
+  const lateMin = p => p.source === 'live' && !p.canceled ? Math.round(p.delay / 60) : 0;
+  // "12 min" and "4:39 PM": big number, small unit; a word (Due, Boarding) a size down
+  const part = (t, x) => { const m = t.match(/^(\d+(?::\d\d)?) (min|AM|PM)$/); return m ? `<time class="in${x ? ' x' : ''}">${m[1]}<small>${m[2]}</small></time>` : `<span class="in word${x ? ' x' : ''}">${t}</span>`; };
+
+  const stage = $('#stage'), map = $('#map'), deps = $('.deps'), q = $('#q'), list = $('#list'), side = $('.side');
+  let net = null, ready = false, SC = 1; // SC: how much larger than the 1440 x 900 design the page is drawn
+
+  // ---------------- Map: laid out in the shape of the space beside the column; opens on all of it, zoom in for room ----------------
+  const ZSTEP = 1.45;
+  let zoom = ZSTEP, keep = null; // opens one step in from Fit, for room between stations (about 63 px at 1440 x 900); Fit or 0 shows the whole network
+  const ZMAX = 2.2, ASPECT = 844 / 828; // ASPECT: the open area beside the column at 1440 x 900
+  function buildMap() {
+    // One design (1440 x 900), the same at every window size: the map is always laid out in the same shape with the same spacing
+    // and scaled as a whole. Larger windows scale the column, names and lines with it (s); smaller ones keep names at 11 px.
+    const vw = map.clientWidth, vh = map.clientHeight, s = Math.max(1, Math.min(vw / 1440, vh / 900)), colR = 492 * s, m = 36 * s;
+    const x0 = colR + 24 * s, aw = vw - 80 * s - x0, ah = vh - 2 * m;
+    const fitH = Math.min(ah, aw / ASPECT), h = fitH * zoom, w = h * ASPECT; // fit: as large as the open area allows, in the one shape
+    const x = x0 + Math.max(0, (aw - w) / 2), y = m + Math.max(0, (ah - h) / 2), font = Math.max(11, +(11 * fitH / 828).toFixed(2)); // 828: the map's height at 1440 x 900
+    const root = document.documentElement.style; root.setProperty('--s', s); root.setProperty('--font', font / s + 'px'); SC = s;
+    const W = Math.max(vw, Math.round(x + w + 60 * s)), H = Math.max(vh, Math.round(y + h + m));
+    const content = $('#content'); content.style.width = W + 'px'; content.style.height = H + 'px';
+    const r = map.getBoundingClientRect(), pad = 10, rect = b => [(b.left - r.left) / ES - pad, (b.top - r.top) / ES - pad, (b.right - r.left) / ES + pad, (b.bottom - r.top) / ES + pad]; // window px back to page px when embedded
+    const avoid = [[0, 0, colR, H], ...(zoom === 1 ? [rect($('#zoom').getBoundingClientRect())] : [])].map(a => a.map(v => v / s)); // names keep off the column and, at fit, the zoom buttons
+    content.replaceChildren(); pool.clear(); content.append(info);
+    // drawn at the design size and shown s times larger, so names, gaps, lines and trains keep the exact same proportions
+    net = Net.create(content, { S, dn, W: W / s, H: H / s, box: { x: x / s, y: y / s, h: h / s, aspect: ASPECT, min: 64 }, font: font / s, avoid });
+    net.svg.setAttribute('role', 'img'); root.setProperty('--k', net.scale / zoom); // lines keep the fit map's weight when you zoom in, and scale with the window like everything else
+    net.setStation(station); net.svg.classList.add('hub'); // every train keeps a place for its number; CSS shows it on hover
+    const pan = W > vw + 1 || H > vh + 1; map.classList.toggle('pan', pan); map.tabIndex = pan ? 0 : -1;
+    map.setAttribute('aria-label', pan ? 'Map. Drag, scroll or use the arrow keys to move it' : 'Map');
+    $('#zoom [data-z="-1"]').disabled = $('#zoom [data-z="0"]').disabled = zoom === 1; $('#zoom [data-z="1"]').disabled = zoom >= ZMAX;
+    if (keep) { map.scrollLeft = keep.x * W - vw / 2; map.scrollTop = keep.y * H - vh / 2; keep = null; }
+    else { // the east end in full (the sparse west lines run off the left), the middle of the network in height; moved only as far as it takes to keep your station in view
+      const all = S.G.stops.map((_, i) => net.stationAt(i)), u = net.stationAt(station), pad = 120 * s, ux = u.x * s, uy = u.y * s;
+      const L = W - vw, T = all.reduce((a, p) => a + p.y, 0) / all.length * s - vh / 2;
+      map.scrollLeft = Math.min(Math.max(L, ux + pad - vw), ux - colR - pad); map.scrollTop = Math.min(Math.max(T, uy + pad - vh), uy - pad);
+    }
+    trains(); if (trip) drawTrip(false);
+  }
+  function setZoom(z, at) { // z: 1 in, -1 out, 0 fit. at: the point (in the window) to keep still, else the middle of the open map
+    const n = z === 0 ? 1 : Math.max(1, Math.min(ZMAX, zoom * (z > 0 ? ZSTEP : 1 / ZSTEP))); if (n === zoom) return;
+    const c = $('#content'), px = at ? at.x : (map.clientWidth + 492 * SC) / 2, py = at ? at.y : map.clientHeight / 2;
+    keep = { x: (map.scrollLeft + px) / c.offsetWidth, y: (map.scrollTop + py) / c.offsetHeight }; zoom = n; buildMap();
+    if (at) { map.scrollLeft += map.clientWidth / 2 - px; map.scrollTop += map.clientHeight / 2 - py; }
+  }
+  $('#zoom').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) setZoom(+b.dataset.z); });
+  map.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(e.deltaY < 0 ? 1 : -1, { x: (e.clientX - map.getBoundingClientRect().left) / ES, y: (e.clientY - map.getBoundingClientRect().top) / ES }); } }, { passive: false });
+  // Drag to move the map; a click that did not move still picks a station or a train
+  let drag = null;
+  map.addEventListener('pointerdown', e => { if (e.button === 0 && map.classList.contains('pan') && !e.target.closest('.tinfo')) drag = { x: e.clientX, y: e.clientY, l: map.scrollLeft, t: map.scrollTop, moved: false }; });
+  addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 5) return; drag.moved = true; map.classList.add('drag'); map.scrollLeft = drag.l - dx / ES; map.scrollTop = drag.t - dy / ES; });
+  addEventListener('pointerup', () => { if (drag && drag.moved) addEventListener('click', e => e.stopPropagation(), { capture: true, once: true }); drag = null; map.classList.remove('drag'); });
+
+  // ---------------- Trains: every bar is a real train, where the data (or the timetable) puts it; bars glide, never invent ----------------
+  const pool = new Map(); // call key -> { el, L, P, target, c, p, pos }
+  function posterPos(trip, p) { // fractional stop index along a trip -> along its line (handles stops a trip skips)
+    const L = lineOf(trip), i = Math.floor(p), j = Math.min(trip.stops.length - 1, i + 1), f = p - i;
+    const a = L.stops.indexOf(trip.stops[i]), b = L.stops.indexOf(trip.stops[j]);
+    return { L, P: a + f * (b - a) };
+  }
+  function trains() {
+    if (!net) return;
+    const now = rt.now(), seen = new Set(), mineKey = trip && trip.P[0].d.key;
+    for (const c of S.running(now, 45 * MIN)) {
+      const pr = RT.predict(rt, c), pos = RT.position(rt, c, pr);
+      if (pr.canceled || pos.pos == null || pos.pos >= c.trip.stops.length - 1) continue;
+      let t = pool.get(c.key);
+      const fresh = !t; if (!t) { t = { el: net.dot(c.key, c.trip.no) }; pool.set(c.key, t); }
+      const at = posterPos(c.trip, pos.pos);
+      Object.assign(t, { c, p: pr, pos }); t.target = at.P; if (t.P == null || t.L !== at.L || pos.kind === 'stale') t.P = at.P; t.L = at.L;
+      t.el.setAttribute('class', 'tr' + (pos.kind === 'scheduled' ? ' sched' : '') + ((active && at.L.id === active) || c.key === mineKey ? ' hl' : '') + (c.key === infoKey ? ' sel' : ''));
+      t.el.dataset.line = at.L.id; seen.add(c.key); if (fresh) net.place(t.el, t.L, t.P);
+    }
+    for (const [k, t] of pool) if (!seen.has(k)) { t.el.remove(); pool.delete(k); }
+  }
+  let lastT = performance.now();
+  function frame(now) {
+    const ease = REDUCED ? 1 : 1 - Math.exp(-(now - lastT) / 400); lastT = now; // time-based, so a throttled tab still catches up
+    if (net && ready) for (const t of pool.values()) { t.P += (t.target - t.P) * ease; net.place(t.el, t.L, t.P); } // during the opening trains hold still: less to draw per frame
+    if (infoKey) placeInfo();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------------- Board: each line this station serves, its next train and the one after ----------------
+  let shown = '', active = null;
+  function departures(now, up) {
+    const html = S.routes.filter(L => L.stops.includes(station)).map(L => {
+      const [a, b] = up.filter(x => lineOf(x.c.trip) === L);
+      if (!a) { const nx = S.calls(station, now, now + 30 * 3600e3).find(c => !c.terminates && lineOf(c.trip) === L);
+        return `<button class="line" data-line="${L.id}"><span class="in word">—</span><span class="dest">No trains in the next 3 hours</span><span class="meta"><span class="ln">${ribbon(L)}${L.name}</span>${nx ? `<span class="then">next ${clock(nx.dep)}</span>` : ''}</span></button>`; }
+      const late = lateMin(a.p);
+      return `<button class="line" data-line="${L.id}">${part(when(a, now), a.p.canceled)}<span class="dest">${compact(a.c.trip.headsign)}</span>` +
+        `<span class="meta"><span class="ln">${ribbon(L)}${L.name}</span>${late >= 1 ? `<span class="late">${late} min late</span>` : ''}${b ? `<span class="then">then ${when(b, now)}</span>` : ''}</span></button>`;
+    }).join('');
+    if (html === shown) return;
+    const k = [...deps.querySelectorAll('.line')].indexOf(document.activeElement);
+    deps.innerHTML = html; shown = html;
+    if (k >= 0) deps.querySelectorAll('.line')[k]?.focus();
+  }
+  function point(id) { // a line pointed at on the board: highlighted on the map with its trains' numbers
+    if (trip || !net) return; net.line(id); active = id; trains();
+  }
+  const hot = e => e.target.closest('.line')?.dataset.line;
+  for (const ev of ['mouseover', 'focusin']) deps.addEventListener(ev, e => hot(e) && hot(e) !== active && point(hot(e)));
+  for (const ev of ['mouseleave', 'focusout']) deps.addEventListener(ev, () => point(null));
+
+  // ---------------- Alert: notices for this station's lines (or its trains), one at a time ----------------
+  let alertIx = 0; setInterval(() => alertIx++, 8000);
+  function renderAlert(now, tripIds) {
+    const ids = new Set(S.routes.filter(L => L.stops.includes(station)).map(L => L.gtfs)), sid = S.G.stops[station][3], n = now / 1000;
+    const as = rt.alerts.filter(a => (!a.periods.length || a.periods.some(p => p.start <= n && n < p.end)) &&
+      (a.demo || a.entities.some(e => ids.has(e.routeId) || e.stopId === sid || (e.trip && tripIds.has(e.trip.tripId)))) &&
+      new Set(a.entities.map(e => e.routeId).filter(Boolean)).size < 5); // system-wide notices stay off a station's view
+    const el = $('#alert'); el.hidden = !as.length; if (!as.length) return;
+    const a = as[alertIx % as.length], lines = [...new Set(a.entities.map(e => S.routes.find(L => L.gtfs === e.routeId)).filter(Boolean))].slice(0, 3);
+    $('#aLbl').textContent = a.demo ? 'Simulated alert' : as.length > 1 ? `Alert ${alertIx % as.length + 1} of ${as.length}` : 'Alert';
+    const msg = (a.header || '').trim().replace(/\s+/g, ' ');
+    if ($('#aMsg').dataset.m !== msg) { $('#aMsg').replaceChildren(...lines.map(ribbonEl), msg); $('#aMsg').dataset.m = msg; }
+  }
+
+  // ---------------- Your trip: real timetable plan, live predictions on top ----------------
+  let trip = null;
+  const callAt = (leg, k) => ({ trip: leg.trip, k, day: leg.day, origin: leg.origin, arr: leg.origin + leg.trip.arr[k] * MIN, dep: leg.origin + leg.trip.dep[k] * MIN, key: leg.trip.id + '@' + leg.day });
+  // The timetable planner sometimes rides one stop too far, changes, and comes straight back on the next train (Santa Ana, back
+  // through Orange). That train passes the earlier stop anyway, so change there when the transfer time allows: no doubled-back line.
+  function unback(legs) {
+    if (!legs) return legs;
+    legs = legs.map(l => ({ ...l }));
+    for (let k = 1; k < legs.length; k++) {
+      const p = legs[k - 1], q = legs[k];
+      while (p.to - 1 > p.from && q.from + 1 < q.to && p.trip.stops[p.to - 1] === q.trip.stops[q.from + 1]) {
+        const arr = p.origin + p.trip.arr[p.to - 1] * MIN, dep = q.origin + q.trip.dep[q.from + 1] * MIN;
+        if (dep - arr < S.TRANSFER_MIN * MIN) break;
+        p.to--; q.from++; p.arr = arr; q.dep = dep;
+      }
+    }
+    return legs;
+  }
+  function planFor(to, now) {
+    const skip = new Set([...rt.trips.values()].filter(u => u.trip.rel === 3).map(u => u.trip.tripId));
+    const avail = upcoming(now).filter(x => !x.p.canceled).map(x => x.c.dep);
+    const legs = unback(S.plan(station, to, avail.length ? Math.min(...avail) : now, skip));
+    if (!legs) return null;
+    const P = legs.map(l => { const d = callAt(l, l.from), a = callAt(l, l.to); return { l, d, a, pd: RT.predict(rt, d), pa: RT.predict(rt, a) }; });
+    const conns = P.slice(1).map((x, i) => {
+      const prev = P[i], slack = (x.pd.dep - prev.pa.arr) / MIN, state = slack < 0 ? 'missed' : slack < S.TRANSFER_MIN ? 'risk' : 'ok';
+      return { at: prev.l.trip.stops[prev.l.to], slack, state, alt: state === 'ok' ? null : S.plan(prev.l.trip.stops[prev.l.to], to, prev.pa.arr + S.TRANSFER_MIN * MIN, skip) };
+    });
+    const next = S.plan(station, to, legs[0].dep + MIN, skip);
+    return { dest: to, legs, P, conns, last: !next || next[0].day !== legs[0].day, sig: legs.map(l => l.trip.id + '@' + l.day).join() };
+  }
+  let hintT = 0;
+  const hint = msg => { clearTimeout(hintT); $('#hint').textContent = msg || ''; if (msg) hintT = setTimeout(() => hint(), 6000); };
+  function go(to, push = true) { // open the trip to a station (or close it with null)
+    if (to === station) to = null;
+    const pl = to == null ? null : planFor(to, rt.now());
+    if (to != null && !pl) { hint(`No scheduled trip to ${dn(to)} in the next day`); return false; }
+    hint(); dest = to; trip = pl; closeInfo(); if (push) url(true);
+    $('#tripv').hidden = !trip; deps.hidden = !!trip; q.value = trip ? dn(dest) : '';
+    if (trip) { active = null; drawTrip(true); tickTrip(); }
+    else if (net) { net.clearRoute(); net.setStation(station); }
+    trains(); return true;
+  }
+  function drawTrip(animate) { // the route on the map, and the stop list down the column
+    net.route(trip.legs, lineOf, { animate: animate && !REDUCED });
+    const items = [];
+    trip.P.forEach((x, i) => {
+      const { l } = x, L = lineOf(l.trip), d = (x.pd.delay || 0) * 1000;
+      if (i) { const c = trip.conns[i - 1], li = make('li', 'xfer'), nm = make('span', 'nm');
+        nm.append(`Change to `, ribbonEl(L), `${L.name} · ${Math.max(0, Math.floor(c.slack))} min`); li.append(make('time'), make('span', 'rail'), nm); items.push(li); }
+      for (let k = l.from; k <= l.to; k++) {
+        const first = k === l.from, lastStop = k === l.to, end = (first && i === 0) || (lastStop && i === trip.P.length - 1);
+        const t = first ? x.pd.dep : lastStop ? x.pa.arr : l.origin + l.trip.arr[k] * MIN + d;
+        const li = make('li', (first ? 'first' : '') + (lastStop ? ' last' : '') + (end ? ' end' : ''));
+        li.append(make('time', '', clock(t)), make('span', 'rail'), make('span', 'nm', dn(l.trip.stops[k]))); items.push(li);
+      }
+    });
+    $('#stops').replaceChildren(...items);
+    const x = trip.legs.length - 1, stops = trip.legs.reduce((s, g) => s + g.to - g.from, 0);
+    $('#tDest').textContent = `Arrives ${dn(trip.dest)} ${clock(trip.P.at(-1).pa.arr)}`; // the countdown says when you leave; the first stop says at what time
+    const m = $('#tMeta'); m.innerHTML = '';
+    trip.legs.forEach((g, i) => { if (i) m.append(' → '); m.append(ribbonEl(lineOf(g.trip)), x ? lineOf(g.trip).id : lineOf(g.trip).name); }); // one line: its name; several: their short codes
+    m.append(` · ${x ? `${x} transfer${x > 1 ? 's' : ''}` : 'Direct'} · ${stops} stops`);
+  }
+  function where({ c, pos }) { // where your train is, in the station screen's voice; it says when that comes from the timetable
+    const tr = c.trip, no = `Train ${tr.no}`;
+    if (pos.pos == null) return c.k === 0 ? `${no} starts here` : `${no} · departs ${dn(tr.stops[0])} at ${clock(c.origin + tr.dep[0] * MIN)}`;
+    const p = pos.pos, i = Math.floor(p);
+    const at = p >= c.k - .02 ? `${no} is at ${dn(station)}` : p - i < .02 ? `${no} is at ${dn(tr.stops[i])}` : `${no} · between ${dn(tr.stops[i])} and ${dn(tr.stops[i + 1])}`;
+    return at + ({ scheduled: ' (per timetable)', estimated: ' (estimated)', aging: ` · reported ${ago(pos.age)} ago`, stale: ` · last reported ${ago(pos.age)} ago` }[pos.kind] || '');
+  }
+  function tickTrip(now = rt.now()) {
+    const pl = planFor(trip.dest, now);
+    if (!pl) { go(null); hint(`No more trips to ${dn(dest)} today`); return; }
+    const changed = pl.sig !== trip.sig; trip = pl; if (changed) drawTrip(false);
+    const f = trip.P[0], x = upcoming(now).find(y => y.c.key === f.d.key) || { c: f.d, p: f.pd, pos: RT.position(rt, f.d, f.pd) }, late = lateMin(x.p);
+    const tIn = part(when(x, now), x.p.canceled); if ($('#tIn').outerHTML !== tIn.replace('class="in', 'id="tIn" class="in')) $('#tIn').outerHTML = tIn.replace('class="in', 'id="tIn" class="in');
+    $('#tWhere').textContent = where(x) + (x.p.track ? ` · Track ${x.p.track}` : '') + (late >= 1 ? ` · ${late} min late` : '');
+    const bad = trip.conns.find(k => k.state !== 'ok'), rc = $('#tConn');
+    rc.className = 'conn' + (bad ? ' risk' : '');
+    rc.textContent = bad ? `${bad.state === 'missed' ? 'Connection likely missed' : `Tight connection: ${Math.max(0, Math.floor(bad.slack))} min to change`} at ${dn(bad.at)}${bad.alt && bad.alt[0] ? ` · next option ${clock(bad.alt[0].dep)}, arrive ${clock(bad.alt.at(-1).arr)}` : ''}`
+      : trip.last ? 'Last trip of the day' : '';
+  }
+
+  // ---------------- A train you click: a small card beside it with what it is doing ----------------
+  const info = make('div', 'tinfo'); info.setAttribute('role', 'dialog'); info.setAttribute('aria-label', 'Train');
+  let infoKey = null, infoT = 0;
+  function renderInfo() {
+    const t = pool.get(infoKey); if (!t) return closeInfo();
+    const { c, p, pos } = t, tr = c.trip, L = lineOf(tr), n = tr.stops.length, d = (p.delay || 0) * 1000, at = j => c.origin + tr.arr[j] * MIN + d;
+    const qq = pos.pos, onSt = qq != null && Math.abs(qq - Math.round(qq)) < .02, late = lateMin(p);
+    const now = onSt ? `At ${dn(tr.stops[Math.round(qq)])}` : `Between ${dn(tr.stops[Math.floor(qq)])} and ${dn(tr.stops[Math.floor(qq) + 1])}`;
+    const nx = onSt ? Math.round(qq) + 1 : Math.floor(qq) + 1, k = tr.stops.indexOf(station), rows = [['Now', now]];
+    if (nx < n - 1) rows.push(['Next stop', `${dn(tr.stops[nx])} · ${clock(at(nx))}`]);
+    if (k >= 0 && k < n - 1 && k > qq + .02) rows.push([`Arrives ${dn(station)}`, clock(at(k))]);
+    rows.push(['Arrives ' + dn(tr.stops[n - 1]), clock(at(n - 1))]);
+    rows.push(['Status', late >= 1 ? `${late} min late` : late <= -1 ? `${-late} min early` : p.source === 'live' ? 'On time' : 'Timetable']);
+    const h = make('div', 'th'); h.innerHTML = ribbon(L); h.append(make('b', '', `Train ${tr.no}`), make('em', '', L.name));
+    const close = make('button', 'sr', 'Close'); close.onclick = closeInfo;
+    info.replaceChildren(h, make('div', 'tto', `→ ${compact(tr.headsign)}`), ...rows.map(([a, b]) => { const r = make('div', 'irow'); r.append(make('span', '', a), make('b', '', b)); return r; }), close);
+  }
+  function placeInfo() { // beside the train, flipped to its left near the right edge, kept inside the map
+    const t = pool.get(infoKey); if (!t) return closeInfo();
+    const q = net.point(t.L, t.P), p = { x: q.x * SC, y: q.y * SC }, iw = info.offsetWidth * SC, ih = info.offsetHeight * SC, g = 20 * SC; // the card is zoomed by SC
+    const left = p.x + g + iw > map.scrollLeft + map.clientWidth - 12;
+    info.style.left = (left ? p.x - g - iw : p.x + g) / SC + 'px'; // a zoomed element's own left/top are multiplied by its zoom
+    info.style.top = Math.max(map.scrollTop + 12, Math.min(map.scrollTop + map.clientHeight - ih - 12, p.y - 26 * SC)) / SC + 'px';
+  }
+  function showTrain(key) { infoKey = key; infoT = 0; renderInfo(); placeInfo(); info.classList.add('show'); trains(); }
+  function closeInfo() { if (!infoKey) return; infoKey = null; info.classList.remove('show'); trains(); }
+  addEventListener('pointerdown', e => { if (infoKey && !e.target.closest('.tinfo, [data-key]')) closeInfo(); });
+
+  // ---------------- Where to? / Change station: one search field ----------------
+  let mode = 'to', hits = [], on = -1;
+  function open(m) { mode = m; q.value = ''; q.placeholder = m === 'to' ? 'Where to?' : 'Change station'; q.setAttribute('aria-label', q.placeholder); if (document.activeElement === q) render(); else q.focus(); }
+  function render() {
+    hits = find(q.value === (dest != null ? dn(dest) : null) ? '' : q.value).filter(i => i !== station); on = q.value && hits.length ? 0 : -1;
+    list.innerHTML = hits.map((i, k) => `<li role="option" id="o${k}" data-k="${k}">${dn(i)}</li>`).join('') || '<li class="none">No station by that name</li>';
+    list.hidden = false; q.setAttribute('aria-expanded', 'true'); mark(on, true);
+  }
+  function mark(k, scroll) {
+    on = k; [...list.children].forEach((li, j) => { li.classList.toggle('on', j === k && hits.length > 0); if (hits.length) li.setAttribute('aria-selected', j === k); });
+    if (k >= 0) { q.setAttribute('aria-activedescendant', 'o' + k); if (scroll) list.children[k].scrollIntoView({ block: 'nearest' }); } else q.removeAttribute('aria-activedescendant');
+    net && net.preview(k >= 0 ? hits[k] : null);
+  }
+  function close() { list.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); net && net.preview(null); mode = 'to'; q.placeholder = 'Where to?'; q.setAttribute('aria-label', 'Where to?'); q.value = dest != null ? dn(dest) : ''; }
+  function setStation(i, push = true) { // a new "From": its board, and the map centred on it
+    station = i; dest = null; trip = null; $('#name').textContent = dn(i); document.title = `${dn(i)} · Metrolink Map`;
+    shown = ''; active = null; $('#tripv').hidden = true; deps.hidden = false; closeInfo(); if (push) url(true);
+    rt.demo && (rt.demo.station = i); tick(); buildMap();
+  }
+  function pick(i) { const m = mode; q.blur(); close(); if (m === 'from') setStation(i); else go(i); }
+  q.addEventListener('focus', render); q.addEventListener('input', render); q.addEventListener('click', () => list.hidden && render()); q.addEventListener('blur', close);
+  q.addEventListener('keydown', e => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length) { e.preventDefault(); if (list.hidden) return render(); mark((on + (e.key === 'ArrowDown' ? 1 : on < 0 ? 0 : -1) + hits.length) % hits.length, true); }
+    else if (e.key === 'Enter' && on >= 0 && !list.hidden) pick(hits[on]);
+    else if (e.key === 'Escape') { e.stopPropagation(); q.blur(); }
+  });
+  list.addEventListener('mousedown', e => { e.preventDefault(); const li = e.target.closest('[data-k]'); if (li) pick(hits[+li.dataset.k]); }); // mousedown: before the field's blur closes the list
+  list.addEventListener('mousemove', e => { const li = e.target.closest('[data-k]'); if (li && +li.dataset.k !== on) mark(+li.dataset.k); });
+  $('#change').onclick = () => open('from');
+  $('#back').onclick = () => go(null);
+
+  // ---------------- The map: point at a station to preview it, click it to go there, click a train for its card ----------------
+  const st = e => e.target.dataset && e.target.dataset.st;
+  map.addEventListener('mouseover', e => ready && net.preview(st(e) != null && +st(e) !== station ? +st(e) : null));
+  map.addEventListener('mouseleave', () => net && net.preview(null));
+  map.addEventListener('click', e => {
+    if (!ready) return; const tk = e.target.closest('[data-key]');
+    if (tk) { tk.dataset.key === infoKey ? closeInfo() : showTrain(tk.dataset.key); return; }
+    if (st(e) != null && +st(e) !== station) go(+st(e));
+  });
+
+  // ---------------- Links: ?from=…&to=… is the view, so it can be shared, and Back undoes a trip or a station change ----------------
+  function url(push) {
+    const p = new URLSearchParams(location.search);
+    station === UNION ? p.delete('from') : p.set('from', dn(station));
+    dest == null ? p.delete('to') : p.set('to', dn(dest));
+    const s = p.toString(), u = location.pathname + (s ? '?' + s : '');
+    if (u !== location.pathname + location.search) history[push && !EMBED ? 'pushState' : 'replaceState'](null, '', u); // embedded: never add to the host page's Back history
+  }
+  addEventListener('popstate', () => {
+    const p = new URLSearchParams(location.search), s = findStation(p.get('from')) ?? UNION, t = findStation(p.get('to'));
+    if (s !== station) setStation(s, false);
+    if (t !== dest) go(t, false);
+  });
+
+  // ---------------- Keys: / search, + − 0 zoom, Esc closes the card, then the trip ----------------
+  addEventListener('keydown', e => {
+    if (e.target === q || e.metaKey || e.ctrlKey || e.altKey || !ready) return;
+    if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') setZoom(e.key === '0' ? 0 : e.key === '-' ? -1 : 1);
+    else if (e.key === '/') { e.preventDefault(); open('to'); }
+    else if (e.key === 'Escape') { if (infoKey) closeInfo(); else if (trip) go(null); }
+  });
+  let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(buildMap, 120); });
+
+  // ---------------- Once a second: clock, board, trip, trains, alert ----------------
+  function tick() {
+    const now = rt.now(), up = upcoming(now);
+    $('#clock').textContent = clock(now);
+    $('#date').textContent = new Date(now).toLocaleDateString('en-US', { timeZone: S.TZ, weekday: 'short', month: 'short', day: 'numeric' });
+    departures(now, up); if (trip) tickTrip(now);
+    trains(); renderAlert(now, new Set(up.map(x => x.c.trip.id)));
+    if (infoKey) { renderInfo(); if (++infoT > 30) closeInfo(); } // the card stays current, and closes itself after 30 s
+  }
+
+  // ---------------- Opening: lines draw in from their ends to Union Station, then the column and the board ----------------
+  $('#name').textContent = dn(station); document.title = `${dn(station)} · Metrolink Map`;
+  // ?wait (embedded): stay on plain blue until the host page says the map is in view ("metrolink:start"), as the station screen does
+  let begun = false;
+  const begin = () => { if (begun) return; begun = true;
+    url(false); tick(); buildMap(); setInterval(tick, 1000); requestAnimationFrame(frame);
+    const end = net.opening(0); // every first open: the lines draw in to Union Station, the hub, then your station's ring settles in (0 with reduced motion)
+    if (Q.has('hold') && end) { net.freeze(+Q.get('hold') || 0); side.classList.toggle('off', +Q.get('hold') < net.timing.expand + 200); return; } // ?hold=2400: stop the opening at that moment, for design review (as on the station screen)
+    const show = () => { side.classList.remove('off'); $('#zoom').classList.remove('off'); }; // hidden from the first paint, so nothing flashes before the opening
+    if (end) setTimeout(show, net.timing.expand + 200); else show();
+    setTimeout(() => { ready = true; if (dest != null && !go(dest, false)) { dest = null; url(false); } }, end ? end + 80 : 0);
+  };
+  document.fonts.load('14px Anta').then(() => { // names are measured in their real font
+    if (!Q.has('wait')) return begin();
+    addEventListener('message', e => { if (e.source === parent && e.data && e.data.type === 'metrolink:start') begin(); });
+    parent.postMessage({ type: 'metrolink:ready' }, '*');
+  });
+})();
+</script>
+</body>
+</html>
