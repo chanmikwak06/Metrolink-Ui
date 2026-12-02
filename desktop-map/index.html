@@ -46,14 +46,14 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
 #hint { min-height: 16px; margin: 6px 0 0; }
 
 /* A departure: in = countdown, dest = where it goes, meta = line and second train */
-.deps { margin-top: 32px; }
+.deps { margin-top: 28px; }
 .deps, #tripv, #alert { width: 304px; } /* the board, the trip and the alert line up with the search bar */
-.line { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; width: 100%; padding: 12px 0; border-top: 1px solid var(--hair); white-space: nowrap; }
-.in { grid-row: span 2; font-size: 24px; line-height: 28px; letter-spacing: -.02em; } .in small { margin-left: 4px; font-size: 12px; letter-spacing: 0; }
-.in.word { font-size: 17px; } .in.x { text-decoration: line-through; text-decoration-thickness: 1px; }
-.dest { font-size: 14px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
-.meta { opacity: .85; overflow: hidden; text-overflow: ellipsis; } .line .meta { margin-top: 6px; white-space: normal; }
-.deps .meta { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 2px; } .deps .meta > * { min-width: 0; margin-left: 0 !important; } /* a long line name and its next train wrap inside the board's width */ /* room between the place and its line */ .meta svg, .rb { width: 20px; height: 9.4px; margin-right: 6px; } .meta .then, .meta .late { margin-left: 8px; }
+.line { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px; align-items: center; width: 100%; padding: 10px 0; border-top: 1px solid var(--hair); white-space: nowrap; }
+.in { grid-row: span 2; font-size: 20px; line-height: 24px; letter-spacing: -.02em; } .in small { margin-left: 3px; font-size: 11px; letter-spacing: 0; }
+.in.word { font-size: 14px; } .in.x { text-decoration: line-through; text-decoration-thickness: 1px; }
+.dest { font-size: 13px; line-height: 17px; overflow: hidden; text-overflow: ellipsis; }
+.meta { opacity: .85; overflow: hidden; text-overflow: ellipsis; } .line .meta { margin-top: 4px; white-space: normal; }
+.deps .meta { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 2px; } .deps .meta > * { min-width: 0; margin-left: 0 !important; } /* a long line name and its next train wrap inside the board's width */ /* room between the place and its line */ .meta svg, .rb { width: 20px; height: 9.4px; margin-right: 6px; } .meta .then { margin-left: 8px; }
 .line:hover .dest, .line:focus-visible .dest { text-decoration: underline; text-underline-offset: 4px; }
 
 /* Your trip, in the board's place: countdown to your train, then every stop down a line in the line's colour */
@@ -104,7 +104,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
 .ntag { font-size: 11px; } .rn .ntag, /* the stop list says where you change and arrive; on the map the diamond and ring are enough */ .yah .ntag, .nos, .appr { display: none; } /* the ring and the larger name already say where you start */
 .yah .ring { fill: none; stroke: #fff; stroke-width: 1.2; } .yah .pulse { display: none; }
 .tr { fill: #fff; fill-opacity: 1; cursor: pointer; } .tr .sm, .tr .tl { display: none; } .tr .big { transform: scale(.85); } /* rounded bars, a little larger and more solid than the station screen's */ .thit { fill: transparent; transform: scale(.6); }
-.tr:hover .tl, .tr.hl .tl, .tr.sel .tl { display: inline; } .tr .tl { font-size: var(--tfont); stroke-width: 3px; pointer-events: none; } /* train numbers: 12.5 px at fit, a little larger as you zoom in */
+.tr:hover .tl, .tr.hl .tl, .tr.sel .tl { display: inline; } .tr .tl { font-size: var(--tfont); stroke-width: 3px; pointer-events: none; } /* train numbers: a step above the station names, a little larger as you zoom in */
 .tr.sched { fill-opacity: .9; } #net.focus .tr:not(.hl) { fill-opacity: .4; }
 .rt { transition: opacity .7s ease; } .rt.out { opacity: 0; }
 .ru, .rc { fill: none; stroke-linecap: round; stroke-linejoin: miter; } /* angled corners, like the lines */ .ru { stroke-width: calc(5.5px * var(--k)); } .rc { stroke-width: calc(1.8px * var(--k)); }
@@ -113,12 +113,15 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
 .ufocus { fill: none; stroke: #fff; stroke-width: 1.4; pointer-events: none; } /* the opening's ring on Union Station */
 
 /* A train you click: what it is doing, beside it on the map */
-.tinfo { position: absolute; z-index: 3; min-width: 240px; box-sizing: border-box; padding: 12px 14px 10px; background: var(--blue); border: 1px solid rgba(255,255,255,.75); border-radius: 6px; font-size: 13px; line-height: 1.35; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .25s ease; cursor: default; }
+.tinfo { position: absolute; z-index: 3; min-width: 200px; box-sizing: border-box; padding: 10px 12px 8px; background: var(--blue); border: 1px solid rgba(255,255,255,.75); border-radius: 6px; font-size: 12px; line-height: 1.35; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .25s ease; cursor: default; }
 .tinfo.show { opacity: 1; pointer-events: auto; }
-.tinfo .th { display: flex; align-items: center; gap: 8px; font-size: 16px; } .tinfo .th svg { width: 26px; height: 12px; } .tinfo .th b { font-weight: 400; } .tinfo .th em { font-style: normal; font-size: 13px; opacity: .75; }
-.tinfo .tto { margin: 2px 0 6px; opacity: .85; }
-.tinfo .irow { display: flex; justify-content: space-between; gap: 18px; margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.18); }
+.tinfo .th { display: flex; align-items: center; gap: 6px; font-size: 14px; } .tinfo .th svg { width: 22px; height: 10px; } .tinfo .th b { font-weight: 400; } .tinfo .th em { font-style: normal; font-size: 11px; opacity: .8; }
+.tinfo .tto { margin: 1px 0 4px; opacity: .85; }
+.tinfo .irow { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,.18); }
 .tinfo .irow span { font-size: 11px; opacity: .8; } .tinfo .irow b { font-weight: 400; }
+/* Status colour, used only for how a train is running: green on time, amber 1-5 min late, red 6+ min late or canceled; no colour when we only have the timetable */
+.pill { display: inline-block; padding: 0 7px; border-radius: 8px; font-size: 11px; line-height: 16px; color: #00183D; opacity: 1 !important; }
+.pill.ok { background: #5BE38F; } .pill.warn { background: #FFC24B; } .pill.bad { background: #FF7A7A; } .pill.na { color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
 </style>
@@ -198,6 +201,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
     const m = Math.ceil((p.dep - now) / MIN); return m < 60 ? `${m} min` : clock(p.dep);
   }
   const lateMin = p => p.source === 'live' && !p.canceled ? Math.round(p.delay / 60) : 0;
+  const tone = p => p.canceled ? 'bad' : p.source !== 'live' ? 'na' : lateMin(p) >= 6 ? 'bad' : lateMin(p) >= 1 ? 'warn' : 'ok'; // the status colour (see .pill)
   // "12 min" and "4:39 PM": big number, small unit; a word (Due, Boarding) a size down
   const part = (t, x) => { const m = t.match(/^(\d+(?::\d\d)?) (min|AM|PM)$/); return m ? `<time class="in${x ? ' x' : ''}">${m[1]}<small>${m[2]}</small></time>` : `<span class="in word${x ? ' x' : ''}">${t}</span>`; };
 
@@ -217,7 +221,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
     const fitH = Math.min(ah, aw / aspect), h = fitH * zoom, w = h * aspect; // fit: fills the open area
     const x = x0 + Math.max(0, (aw - w) / 2), y = m + Math.max(0, (ah - h) / 2), font = Math.max(5.5, +(7.5 * fitH / 828 * zoom ** .5).toFixed(2)); // station names 7.5 px at 1440 x 900, a little larger as you zoom in (about 9 px one step in, 11 px at the closest), in proportion to the map elsewhere (828: the map's height at 1440 x 900)
     const root = document.documentElement.style; root.setProperty('--s', s); root.setProperty('--font', font / s + 'px'); SC = s;
-    root.setProperty('--tfont', 12.5 * fitH / 828 * zoom ** .25 / s + 'px'); // grows only slightly with zoom: about 13.7 px one step in, 15.3 px at the closest
+    root.setProperty('--tfont', 9.5 * fitH / 828 * zoom ** .25 / s + 'px'); // 9.5 px at fit, just above the names, growing only slightly with zoom (about 11.6 px at the closest)
     const W = Math.max(vw, Math.round(x + w + 60 * s)), H = Math.max(vh, Math.round(y + h + m));
     const content = $('#content'); content.style.width = W + 'px'; content.style.height = H + 'px';
     const r = map.getBoundingClientRect(), pad = 10, rect = b => [(b.left - r.left) / ES - pad, (b.top - r.top) / ES - pad, (b.right - r.left) / ES + pad, (b.bottom - r.top) / ES + pad]; // window px back to page px when embedded
@@ -292,9 +296,8 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
     const html = rows.map(({ L, a, b }) => {
       if (!a) { const nx = S.calls(station, now, now + 30 * 3600e3).find(c => !c.terminates && lineOf(c.trip) === L);
         return `<button class="line" data-line="${L.id}"><span class="in word">—</span><span class="dest">No trains in the next 3 hours</span><span class="meta"><span class="ln">${ribbon(L)}${L.name}</span>${nx ? `<span class="then">next ${clock(nx.dep)}</span>` : ''}</span></button>`; }
-      const late = lateMin(a.p);
       return `<button class="line" data-line="${L.id}">${part(when(a, now), a.p.canceled)}<span class="dest">${compact(a.c.trip.headsign)}</span>` +
-        `<span class="meta"><span class="ln">${ribbon(L)}${L.name}</span>${late >= 1 ? `<span class="late">${late} min late</span>` : ''}${b ? `<span class="then">then ${when(b, now)}</span>` : ''}</span></button>`;
+        `<span class="meta"><span class="ln">${ribbon(L)}${L.name}</span>${b ? `<span class="then">then ${when(b, now)}</span>` : ''}</span></button>`;
     }).join('');
     if (html === shown) return;
     const k = document.activeElement?.closest?.('.deps .line')?.dataset.line; // rows can change order: keep focus on the same line
@@ -418,10 +421,10 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
     if (nx < n - 1) rows.push(['Next stop', `${dn(tr.stops[nx])} · ${clock(at(nx))}`]);
     if (k >= 0 && k < n - 1 && k > qq + .02) rows.push([`Arrives ${dn(station)}`, clock(at(k))]);
     rows.push(['Arrives ' + dn(tr.stops[n - 1]), clock(at(n - 1))]);
-    rows.push(['Status', late >= 1 ? `${late} min late` : late <= -1 ? `${-late} min early` : p.source === 'live' ? 'On time' : 'Timetable']);
+    rows.push(['Status', make('b', 'pill ' + tone(p), p.canceled ? 'Canceled' : late >= 1 ? `${late} min late` : late <= -1 ? `${-late} min early` : p.source === 'live' ? 'On time' : 'Timetable')]);
     const h = make('div', 'th'); h.innerHTML = ribbon(L); h.append(make('b', '', `Train ${tr.no}`), make('em', '', L.name));
     const close = make('button', 'sr', 'Close'); close.onclick = closeInfo;
-    info.replaceChildren(h, make('div', 'tto', `→ ${compact(tr.headsign)}`), ...rows.map(([a, b]) => { const r = make('div', 'irow'); r.append(make('span', '', a), make('b', '', b)); return r; }), close);
+    info.replaceChildren(h, make('div', 'tto', `→ ${compact(tr.headsign)}`), ...rows.map(([a, b]) => { const r = make('div', 'irow'); r.append(make('span', '', a), typeof b === 'string' ? make('b', '', b) : b); return r; }), close);
   }
   function placeInfo() { // beside the train, flipped to its left near the right edge, kept inside the map
     const t = pool.get(infoKey); if (!t) return closeInfo();
