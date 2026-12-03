@@ -65,7 +65,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
 #stops { list-style: none; margin: 14px 0 0; padding: 0; overflow: auto; min-height: 80px; scrollbar-color: rgba(255,255,255,.5) transparent; }
 #stops li { display: grid; grid-template-columns: 64px 12px minmax(0, 1fr); column-gap: 10px; align-items: center; min-height: 24px; }
 /* times lead, all one size; station names a step smaller and quieter (your start and destination at full white) */
-#stops time { text-align: right; font-size: 14px; } #stops .nm { font-size: 13px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stops time { text-align: right; font-size: 12px; } #stops .end time { font-size: 14px; } #stops .d1 { display: inline-block; width: .65em; text-align: center; } #stops .nm { font-size: 13px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #stops .end .nm { opacity: 1; } #stops .end { min-height: 30px; }
 .rail { position: relative; align-self: stretch; }
 .rail::before { content: ''; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: rgba(255,255,255,.6); } /* white hairline; the line's colour lives in its ribbon */
@@ -379,7 +379,8 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
         const first = k === l.from, lastStop = k === l.to, end = (first && i === 0) || (lastStop && i === trip.P.length - 1);
         const t = first ? x.pd.dep : lastStop ? x.pa.arr : l.origin + l.trip.arr[k] * MIN + d;
         const li = make('li', (first ? 'first' : '') + (lastStop ? ' last' : '') + (end ? ' end' : ''));
-        li.append(make('time', '', clock(t)), make('span', 'rail'), make('span', 'nm', dn(l.trip.stops[k]))); items.push(li);
+        const tm = make('time'); tm.innerHTML = clock(t).replace(/1/g, '<span class="d1">1</span>'); // Anta's 1 is half width: pad it so times line up
+        li.append(tm, make('span', 'rail'), make('span', 'nm', dn(l.trip.stops[k]))); items.push(li);
       }
     });
     $('#stops').replaceChildren(...items);
