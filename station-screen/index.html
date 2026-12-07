@@ -14,7 +14,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* 1080 x 1920 portrait screen (9:16). Everything is laid out on that canvas and scaled to fit. */
 #stage { position: absolute; left: 50%; top: 50%; width: 1080px; height: 1920px; transform: translate(-50%, -50%) scale(var(--s, .5));
-  background: var(--blue); overflow: hidden; font-family: 'Anta', sans-serif; color: #fff; letter-spacing: -.006em; user-select: none; -webkit-user-select: none; }
+  background: var(--blue); overflow: hidden; clip-path: inset(0); /* also clips the opening's GPU-layered lines, which overflow alone lets flash in the margins */ font-family: 'Anta', sans-serif; color: #fff; letter-spacing: -.006em; user-select: none; -webkit-user-select: none; }
 
 /* ---------- Network field: the whole system as fine lines, tiny nodes and microtype (js/network.js) ---------- */
 #field { position: absolute; left: 36px; right: 36px; top: 478px; height: 1410px; } /* same 36 px margin as the console */
@@ -214,7 +214,7 @@ label, .lbl { display: block; font-size: 12px; letter-spacing: .18em; text-trans
 <script src="data/gtfs.js"></script>
 <script src="js/schedule.js"></script>
 <script src="js/realtime.js"></script>
-<script src="js/network.js"></script>
+<script src="js/network.js?v=2"></script>
 <script src="js/screen.js"></script>
 </body>
 </html>

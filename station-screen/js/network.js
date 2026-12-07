@@ -339,8 +339,8 @@
         pts.push(b);
         return pts.slice(1).reduce((o, q, k) => o.concat(octi(pts[k], q, rnd() < .5).slice(1)), [pts[0]]);
       }
-      for (let k = 0; k < 120; k++) {
-        const parent = k > 40 && rnd() < .45 ? paths[Math.floor(rnd() * paths.length)] : null, f = .2 + rnd() * .5;
+      for (let k = 0; k < 60; k++) { // 60 traces (was 120): calmer, half the drawing per frame, as on the desktop map
+        const parent = k > 20 && rnd() < .45 ? paths[Math.floor(rnd() * paths.length)] : null, f = .2 + rnd() * .5;
         const from = parent ? at(parent.pts, f) : edgePoint(), i = target(from), pts = trace({ x: from.x, y: from.y }, i);
         const lines = servedBy(i), color = lines.length && rnd() < .7 ? lines[Math.floor(rnd() * lines.length)].color : colors[Math.floor(rnd() * colors.length)];
         const delay = parent ? parent.delay + parent.dur * f : rnd() * 650, arrive = 1150 + rnd() * 500;
@@ -349,15 +349,12 @@
       paths.forEach(p => {
         const g = el('g', {}, gExt), dd = d(p.pts), L0 = len(p.pts);
         const lanes2 = [el('path', { class: 'lane', d: dd, stroke: p.color }, g), el('path', { class: 'sd', d: dd, transform: 'translate(1.3 1.3)' }, g)];
-        // where this trace leaves the screen for good: the front reaches its joining station, then erases it outward
-        const e0 = T.expand + dist(P[p.i]) / FRONT, ed = Math.max(200, Math.min(L0 / FRONT, T.settle + 150 - e0)); // every trace is gone as the map settles
+        // traces only draw in; they leave with the whole decorative layer in one fade (per-trace wipes flickered)
         lanes2.forEach(l => { l.style.strokeDasharray = L0;
-          go(l, [{ strokeDashoffset: L0 }, { strokeDashoffset: 0 }], { duration: p.dur, delay: p.delay, easing: 'cubic-bezier(.55,0,.2,1)' }); // accelerates in
-          go(l, [{ strokeDashoffset: 0 }, { strokeDashoffset: L0 }], { duration: ed, delay: e0, easing: 'linear', fill: 'forwards' }); });
+          go(l, [{ strokeDashoffset: L0 }, { strokeDashoffset: 0 }], { duration: p.dur, delay: p.delay, easing: 'cubic-bezier(.55,0,.2,1)' }); }); // accelerates in
         // little nodes along it, like the real map's stations (no names: these are not real stops)
         const dots = el('g', {}, g); for (let s = 70 + rnd() * 40; s < L0 - 30; s += 70 + rnd() * 50) { const q = at(p.pts, s / L0); el('circle', { class: 'nd', cx: f1(q.x), cy: f1(q.y), r: 2 }, dots); }
         go(dots, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: p.delay + p.dur * .55 });
-        go(dots, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: e0 + ed * .4, fill: 'forwards' });
       });
 
       // -- the real lines draw toward Union Station too (far end first), with their strands --
@@ -390,9 +387,11 @@
       // -- 3. the expansion: no ring is drawn; the outward wave is carried by the lines erasing and the map appearing --
       go(focus, [{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: T.settle - 300, fill: 'forwards' });
       nodes.forEach((n, i) => { const t = T.expand + dist(P[i]) / FRONT;
-        go(n, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 300, delay: t, easing: 'cubic-bezier(.2,.7,.2,1)' });
-        go(labels[i], [{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: t + 80 }); });
-      nodes.forEach(n => { n.style.transformBox = 'fill-box'; n.style.transformOrigin = 'center'; });
+        // one motion only: stations and then names fade in as the wave passes (no popping scale)
+        go(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: t, easing: 'cubic-bezier(.25,.8,.25,1)' });
+        go(labels[i], [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: t + 80, easing: 'cubic-bezier(.4,0,.2,1)' }); });
+      // the decorative network leaves as one layer, in a single fade, while the real map comes in
+      go(gExt, [{ opacity: 1 }, { opacity: 0 }], { duration: 1100, delay: T.expand - 150, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
       // -- 4. settle: you-are-here, the approaching train and running trains come in last --
       [gMk.querySelector('.yah'), gAp, gTr].forEach(g => go(g, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.settle }));
 
