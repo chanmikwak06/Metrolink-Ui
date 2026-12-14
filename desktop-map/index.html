@@ -320,7 +320,7 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
       new Set(a.entities.map(e => e.routeId).filter(Boolean)).size < 5); // system-wide notices stay off a station's view
     const el = $('#alert'); el.hidden = !as.length; if (!as.length) return;
     const a = as[alertIx % as.length], lines = [...new Set(a.entities.map(e => S.routes.find(L => L.gtfs === e.routeId)).filter(Boolean))].slice(0, 3);
-    $('#aLbl').textContent = a.demo ? 'Simulated alert' : as.length > 1 ? `Alert ${alertIx % as.length + 1} of ${as.length}` : 'Alert';
+    $('#aLbl').textContent = as.length > 1 ? `Alert ${alertIx % as.length + 1} of ${as.length}` : 'Alert';
     const msg = (a.header || '').trim().replace(/\s+/g, ' ');
     if ($('#aMsg').dataset.m !== msg) { $('#aMsg').replaceChildren(...lines.map(ribbonEl), msg); $('#aMsg').dataset.m = msg; }
   }
@@ -422,7 +422,10 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 28px; line-height: 34px; lett
     if (nx < n - 1) rows.push(['Next stop', `${dn(tr.stops[nx])} · ${clock(at(nx))}`]);
     if (k >= 0 && k < n - 1 && k > qq + .02) rows.push([`Arrives ${dn(station)}`, clock(at(k))]);
     rows.push(['Arrives ' + dn(tr.stops[n - 1]), clock(at(n - 1))]);
-    rows.push(['Status', make('b', 'pill ' + tone(p), p.canceled ? 'Canceled' : late >= 1 ? `${late} min late` : late <= -1 ? `${-late} min early` : p.source === 'live' ? 'On time' : 'Timetable')]);
+    // "On Time" only when live data confirms it; without live data the card says the position is estimated from the timetable
+    const live = p.source === 'live', waiting = qq == null || qq < .02, [tn, label] = p.canceled ? ['bad', 'Canceled'] : late >= 1 ? [tone(p), `Delayed · ${late} min`]
+      : late <= -1 ? ['ok', `Early · ${-late} min`] : waiting ? ['na', 'Scheduled'] : live ? ['ok', 'On Time'] : ['na', 'Estimated'];
+    rows.push(['Status', make('b', 'pill ' + tn, label)]);
     const h = make('div', 'th'); h.innerHTML = ribbon(L); h.append(make('b', '', `Train ${tr.no}`), make('em', '', L.name));
     const close = make('button', 'sr', 'Close'); close.onclick = closeInfo;
     info.replaceChildren(h, make('div', 'tto', `→ ${compact(tr.headsign)}`), ...rows.map(([a, b]) => { const r = make('div', 'irow'); r.append(make('span', '', a), typeof b === 'string' ? make('b', '', b) : b); return r; }), close);
